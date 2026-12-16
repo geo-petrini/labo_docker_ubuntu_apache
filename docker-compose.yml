@@ -5,18 +5,24 @@ services:
     ports:
       - '3306:3306'
     environment:
-      - MYSQL_PASSWORD=pass
-      - MYSQL_USER=user
-      - MYSQL_DATABASE=labo
+      - MYSQL_PASSWORD=${STACK_DB_PASS}
+      - MYSQL_USER=${STACK_DB_USER}
+      - MYSQL_DATABASE=${STACK_DB_NAME}
       - MYSQL_ROOT_PASSWORD=pass
     volumes:
       - 'mysql-data:/var/lib/mysql'
     container_name: miodb-mysql
 
   wweb:
-    image: miophp:1 #usiamo l'immagine già costruita
+    build: .  # usa il Dockerfile nella cartella attuale per fare la build
+    # image: miophp:1 # crea l'immagine usando l'istruzione build e da questo nome (non obbligatorio)
     ports:
       - 8081:80
+    environment:
+      - DB_HOST=${STACK_DB_HOST}
+      - DB_USER=${STACK_DB_USER}
+      - DB_PASS=${STACK_DB_PASS}
+      - DB_NAME=${STACK_DB_NAME}
     volumes:
       - .:/var/www/html
     

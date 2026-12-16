@@ -9,12 +9,12 @@ docker run -d -p 8080:80  -v .:/var/www/html miophp:1
 usiamo $servername = "host.docker.internal";
 perchè "localhost" significa host del container php, non il nostro pc
 -->
-<p>test di connessione</p>
+<p>test di connessione con variabili d'ambiente</p>
 <?php
-$servername = "host.docker.internal";
-$username = "user";
-$password = "pass";
-$dbname = "labo";
+$servername = getenv("DB_HOST") ?:"host.docker.internal";
+$username = getenv("DB_USER") ?: "user";
+$password = getenv("DB_PASS") ?: "pass";
+$dbname = getenv('DB_NAME') ?: "labo";
 
 // Create connection
 $conn = new mysqli($servername, $username, $password, $dbname);

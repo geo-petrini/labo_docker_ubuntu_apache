@@ -1187,6 +1187,20 @@ comando utile, fa partire tutto lo stack
 ```shell
 docker compose up -d
 ```
+esegue solo uno dei servizi definiti nello stack
+```shell
+docker compose up [servicename] -d
+```
+ferma tutto lo stack
+```shell
+docker compose stop
+```
+
+elimina i container dello stack
+```shell
+docker compose rm
+```
+
 
 creiamo uno stack
 ci permette di lavorare con db e php con modifiche in tempo reale, utile per sviluppare
@@ -1222,3 +1236,88 @@ volumes:
 nota: il container web si chiama
  ✔ Container stack-php-db-wweb-1  Started   
  combinazione del nome dello stack + nome del servizio
+
+
+ come migliorare -> far eseguie la build da docker in automatico
+
+passiamo ad usare le varaibili d'ambiente anche per php
+```yaml
+name: stack-php-db
+services:
+  db:
+    image: 'mysql:latest'
+    ports:
+      - '3306:3306'
+    environment:
+      - MYSQL_PASSWORD=pass
+      - MYSQL_USER=user
+      - MYSQL_DATABASE=labo
+      - MYSQL_ROOT_PASSWORD=pass
+    volumes:
+      - 'mysql-data:/var/lib/mysql'
+    container_name: miodb-mysql
+
+  wweb:
+    build: .  # usa il Dockerfile nella cartella attuale per fare la build
+    # image: miophp:1 # crea l'immagine usando l'istruzione build e da questo nome (non obbligatorio)
+    ports:
+      - 8081:80
+    environment:
+      - DB_HOST=host.docker.internal
+      - DB_USER=user
+      - DB_PASS=pass
+      - DB_NAME=labo
+    volumes:
+      - .:/var/www/html
+    
+
+volumes:
+  mysql-data: # volume creato in precedenza trami il comando docker volume create mysql-data
+    external: true
+```
+
+
+volendo si possono salvare le variabili in un file .env
+così da non dover ripetere i valori dentro il compose
+cambia un'po la sintassi e si usa ${VAR}
+
+```conf
+STACK_DB_PASS=pass
+STACK_DB_USER=user
+STACK_DB_NAME=labo
+STACK_DB_HOST=host.docker.internal
+```
+```yaml
+name: stack-php-db
+services:
+  db:
+    image: 'mysql:latest'
+    ports:
+      - '3306:3306'
+    environment:
+      - MYSQL_PASSWORD=${STACK_DB_PASS}
+      - MYSQL_USER=${STACK_DB_USER}
+      - MYSQL_DATABASE=${STACK_DB_NAME}
+      - MYSQL_ROOT_PASSWORD=pass
+    volumes:
+      - 'mysql-data:/var/lib/mysql'
+    container_name: miodb-mysql
+
+  wweb:
+    build: .  # usa il Dockerfile nella cartella attuale per fare la build
+    # image: miophp:1 # crea l'immagine usando l'istruzione build e da questo nome (non obbligatorio)
+    ports:
+      - 8081:80
+    environment:
+      - DB_HOST=${STACK_DB_HOST}
+      - DB_USER=${STACK_DB_USER}
+      - DB_PASS=${STACK_DB_PASS}
+      - DB_NAME=${STACK_DB_NAME}
+    volumes:
+      - .:/var/www/html
+    
+
+volumes:
+  mysql-data: # volume creato in precedenza trami il comando docker volume create mysql-data
+    external: true
+```
