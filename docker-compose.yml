@@ -1,0 +1,26 @@
+name: stack-php-db
+services:
+  db:
+    image: 'mysql:latest'
+    ports:
+      - '3306:3306'
+    environment:
+      - MYSQL_PASSWORD=pass
+      - MYSQL_USER=user
+      - MYSQL_DATABASE=labo
+      - MYSQL_ROOT_PASSWORD=pass
+    volumes:
+      - 'mysql-data:/var/lib/mysql'
+    container_name: miodb-mysql
+
+  wweb:
+    image: miophp:1 #usiamo l'immagine già costruita
+    ports:
+      - 8081:80
+    volumes:
+      - .:/var/www/html
+    
+
+volumes:
+  mysql-data: # volume creato in precedenza trami il comando docker volume create mysql-data
+    external: true
