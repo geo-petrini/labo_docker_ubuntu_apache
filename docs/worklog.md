@@ -1330,3 +1330,29 @@ volumes:
 impariamo che per ogni stack docker crea una rete dedicata
 nella rete gli ip dei container si risolvono con il nome del servizio, es "db"
 impariamo anche che le porte dei servizi sono già disponibili per la connessione, e che il port mapping, es: 3306:3306 serve a noi per collegarci al db, ma per il servizio web non sono necessari
+
+
+extra
+con
+```shell
+docker networks ls
+```
+vediamo il nome della rete creato da compose, che si chiama
+`[nomestack]_default`
+
+siccome non siamo mai contenti vogliamo cambiare il nome della rete
+
+aggiungiamo 
+```yaml
+networks:
+  net:
+```
+a livello di stack ma anche per ogni servizio
+
+
+
+
+### compito
+Come mi collego al db, dal pc, senza modificare lo stack?
+
+suggerimento: usare un'immagine che permette di vedere il contenuto di un db... magari con interfaccia web
