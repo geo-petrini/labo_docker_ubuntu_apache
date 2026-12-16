@@ -1281,6 +1281,10 @@ volendo si possono salvare le variabili in un file .env
 così da non dover ripetere i valori dentro il compose
 cambia un'po la sintassi e si usa ${VAR}
 
+```shell
+docker compose --env-file .stack-env up -d
+```
+
 ```conf
 STACK_DB_PASS=pass
 STACK_DB_USER=user
@@ -1321,3 +1325,8 @@ volumes:
   mysql-data: # volume creato in precedenza trami il comando docker volume create mysql-data
     external: true
 ```
+
+
+impariamo che per ogni stack docker crea una rete dedicata
+nella rete gli ip dei container si risolvono con il nome del servizio, es "db"
+impariamo anche che le porte dei servizi sono già disponibili per la connessione, e che il port mapping, es: 3306:3306 serve a noi per collegarci al db, ma per il servizio web non sono necessari
