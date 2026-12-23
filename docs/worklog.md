@@ -1355,4 +1355,186 @@ a livello di stack ma anche per ogni servizio
 ### compito
 Come mi collego al db, dal pc, senza modificare lo stack?
 
-suggerimento: usare un'immagine che permette di vedere il contenuto di un db... magari con interfaccia web
+**suggerimento 1**: usare un'immagine che permette di vedere il contenuto di un db... magari con interfaccia web
+
+**suggerimento 2**: trovare un modo per collegarsi alla rete di uno stack in modo da approfittare del fatto che le porte dentro uno stack sono già "esposte"
+
+**suggerimento 3**: usare un docker compose oppure controllare se per `docker run` esiste un parametro "network" o simile, utilizzabile per collegare il container ad una rete specifica
+
+
+
+soluzione
+```shell
+docker run --network name -P adminer
+```
+in questo modo si collega il container alla rete voluta
+
+
+## Portainer
+come gestire docker via web, con i suoi vantaggi e svantaggi
+
+guida: https://docs.portainer.io/start/install-ce/server/docker/wsl
+
+```shell
+docker volume create portainer_data
+docker run -d -p 8000:8000 -p 9443:9443 --name portainer --restart=always -v /var/run/docker.sock:/var/run/docker.sock -v portainer_data:/data portainer/portainer-ce:lts
+```
+usare `docker logs portainer` per ottenere la chiave di onboarding
+
+se la pw è stata persa usare il container di reset, istruzioni su https://docs.portainer.io/advanced/reset-admin
+
+
+cosa notiamo di importante
+- restart policy "always" interessante ma non così emozionante
+- bind `/var/run/docker.sock`... cos'è?
+
+Domanda che ci facciamo
+
+> Come fa Portainer che è un container a gestire Docker?
+
+
+### docker.sock
+
+il file `/var/run/docker.sock` è ....
+
+
+## 2026-12-13
+
+Visti i concetti di
+- microservizi
+- CI/CD
+
+prepariamo il nostro compose per il deploy tramite Portainer
+
+
+va tutto bene tramite la porta, che rendiamo dinamica tramite assegnazione da variabile d'ambiente
+```yaml
+name: stack-php-db
+services:
+  db:
+    image: 'mysql:latest'
+    environment:
+      - MYSQL_PASSWORD=${STACK_DB_PASS}
+      - MYSQL_USER=${STACK_DB_USER}
+      - MYSQL_DATABASE=${STACK_DB_NAME}
+      - MYSQL_ROOT_PASSWORD=pass
+    volumes:
+      - 'mysql-data:/var/lib/mysql'
+    container_name: miodb-mysql
+    networks:
+      - net
+
+  wweb:
+    build: .  # usa il Dockerfile nella cartella attuale per fare la build
+    # image: miophp:1 # crea l'immagine usando l'istruzione build e da questo nome (non obbligatorio)
+    ports:
+      - ${PORT}:80
+    environment:
+      - DB_HOST=${STACK_DB_HOST}
+      - DB_USER=${STACK_DB_USER}
+      - DB_PASS=${STACK_DB_PASS}
+      - DB_NAME=${STACK_DB_NAME}
+    volumes:
+      - .:/var/www/html
+    networks:
+      - net
+    
+
+networks:
+  net:
+
+volumes:
+  mysql-data: # volume creato in precedenza trami il comando docker volume create mysql-data
+    external: true
+```
+
+e aggiorniamo il file php per indicare la versione
+facciamo il deploy da portainer dopo aver creato
+- source che punta al repo
+- stack basato su repo, con variabili d'ambiente
+i due container partono
+ma quando apro la pagina web ottengo
+
+```
+Forbidden
+You don't have permission to access this resource.
+
+Apache/2.4.71 (Debian) Server at localhost Port 9000
+```
+
+
+Perchè?
+
+```yaml
+  wweb:
+    build: .  # usa il Dockerfile nella cartella attuale per fare la build
+    # image: miophp:1 # crea l'immagine usando l'istruzione build e da questo nome (non obbligatorio)
+    ports:
+      - ${PORT}:80
+    environment:
+      - DB_HOST=${STACK_DB_HOST}
+      - DB_USER=${STACK_DB_USER}
+      - DB_PASS=${STACK_DB_PASS}
+      - DB_NAME=${STACK_DB_NAME}
+    volumes:
+      - .:/var/www/html
+    networks:
+```
+
+l'immagine del servizio web si aspetta i files montati tramite il bind `.:/var/www/html` ma non sappiamo dove si trova `.`
+
+Questo va bene quando sviluppiamo per vedere in tempo reale le modifiche, ma per il deploy non va bene
+
+dobbiamo modificare sia lo stack che il Dockerfile
+
+togliamo il volume
+```yaml
+  wweb:
+    build: .  # usa il Dockerfile nella cartella attuale per fare la build
+    # image: miophp:1 # crea l'immagine usando l'istruzione build e da questo nome (non obbligatorio)
+    ports:
+      - ${PORT}:80
+    environment:
+      - DB_HOST=${STACK_DB_HOST}
+      - DB_USER=${STACK_DB_USER}
+      - DB_PASS=${STACK_DB_PASS}
+      - DB_NAME=${STACK_DB_NAME}
+    networks:
+```
+
+e facciamo la copia dei files nel Dockerfile
+```dockerfile
+FROM php:8.2-apache
+
+
+RUN docker-php-ext-install mysqli
+
+# Copia la pagina e il foglio di stile nella directory pubblica di Apache
+# per il momento saltiamo per avere bind mount  -v .:/var/www/html php:8.2-apache
+COPY . /var/www/html/
+```
+
+
+ora funziona
+
+
+se vogliamo velocizzare il deploy possiamo usare il webhook di portainer
+
+esempio
+
+POST https://localhost:9443/api/stacks/webhooks/df34f27d-b2c2-45b4-9a18-bc56a5eacc2a
+
+```shell
+curl.exe -k -i -X POST "https://localhost:9443/api/stacks/webhooks/df34f27d-b2c2-45b4-9a18-bc56a5eacc2a"
+
+HTTP/1.1 204 No Content
+Content-Security-Policy: script-src 'self' https://js.hsforms.net https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; object-src 'none'; frame-ancestors 'none'; frame-src https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/
+X-Content-Type-Options: nosniff
+Date: Wed, 23 Dec 2026 10:36:44 GMT
+Connection: close
+
+```
+
+la parte che ci interessa è `HTTP/1.1 204 No Content`
+
+osservare l'id del commit in portainer, deve corrispondere a quello dell'ultimo commit
